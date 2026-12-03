@@ -81,15 +81,14 @@ jobs:
           ref: ${{ github.head_ref || github.ref }}
       - name: Check ray() calls
         uses: code16/detect-laravel-ray-action@v1
-      # Always runs (in background, so it's free): `wait` doesn't support `if`, and waiting on
-      # a skipped step is undocumented. npm cache only when needed (it requires a lock file).
-      - name: Setup Node
-        id: setup-node
-        background: true
+      # Not in background: running npm while Setup PHP upgrades system libraries with apt
+      # intermittently fails (libpcre2-8.so.0 missing)
+      - if: ${{ inputs.has-browser-tests || inputs.has-browsershot }}
+        name: Setup Node
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
         with:
           node-version: lts/*
-          cache: ${{ (inputs.has-browser-tests || inputs.has-browsershot) && 'npm' || '' }}
+          cache: npm
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
@@ -117,8 +116,6 @@ jobs:
         id: composer-install
         background: true
         run: composer install --prefer-dist
-      # Node PATH/env from setup-node is only available after waiting for it
-      - wait: setup-node
       # npm ci and the puppeteer install both write node_modules: they stay sequential
       - if: ${{ inputs.has-browser-tests }}
         name: Install NPM dependencies
