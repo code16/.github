@@ -1,9 +1,0 @@
-{
-  "scripts": {
-    "pin-actions": "dotenv -- pin-github-action .github/workflows/ .github/actions/ --recursive --allow \"code16/**\""
-  },
-  "dependencies": {
-    "dotenv-cli": "^11.0.0",
-    "pin-github-action": "^3.4.0"
-  }
-}
