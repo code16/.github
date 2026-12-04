@@ -25,6 +25,10 @@ on:
         description: 'Command run once the dependencies are installed, before the tests (e.g. to install project specific tools)'
         type: string
         required: false
+      async-setup-command:
+        description: 'Command run in the background right after Setup PHP, while the dependencies install, and finished before setup-command and the tests (e.g. to install system packages)'
+        type: string
+        required: false
       slack-channel-id:
         description: 'Slack channel id'
         type: string
@@ -95,6 +99,11 @@ jobs:
           php-version: ${{ inputs.php-version }}
           github-token: ${{ secrets.COMPOSER_AUTH_TOKEN }}
           extensions: mbstring, dom, fileinfo, mysql
+      # After Setup PHP, so its apt installs don't run at the same time; the wait-all before Project setup waits for it
+      - if: ${{ inputs.async-setup-command }}
+        name: Async project setup
+        background: true
+        run: ${{ inputs.async-setup-command }}
       - name: Add github token to composer config
         run: |
           if [ -n "${{ secrets.FLUX_USERNAME }}" ] && [ -n "${{ secrets.FLUX_LICENSE_KEY }}" ]; then
