@@ -38,7 +38,7 @@ on:
         type: boolean
         default: true
       shard:
-        description: 'Shard parameter passed to Pest (e.g. "1/4"), also with test-command'
+        description: 'Shard (e.g. "1/4"): names the browser tests artifact, and is passed to Pest as --shard unless test-command is set (it must pass --shard itself)'
         type: string
         default: ''
       update-shards:
@@ -172,7 +172,7 @@ jobs:
       - name: Execute tests
         run: |
           if [ -n "${{ inputs.test-command }}" ]; then
-            eval "${{ inputs.test-command }} ${{ inputs.shard != '' && format('--shard={0}', inputs.shard) || '' }}"
+            eval "${{ inputs.test-command }}"
           elif [ -f ./vendor/bin/pest ]; then
             ./vendor/bin/pest --ci \
               ${{ inputs.update-shards == true && '--update-shards' || '' }} \
