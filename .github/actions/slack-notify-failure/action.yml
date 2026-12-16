@@ -6,6 +6,14 @@ inputs:
   slack-channel-id:
     description: 'Slack channel id'
     required: true
+  job-name:
+    description: 'Name of the failed job shown in the message (defaults to the current job)'
+    required: false
+    default: ''
+  job-url:
+    description: 'URL of the failed job or run (defaults to the current job)'
+    required: false
+    default: ''
 runs:
   using: "composite"
   steps:
@@ -15,7 +23,8 @@ runs:
     - name: Set Job URL
       shell: bash
       run: |
-        echo "JOB_URL=${{ steps.context.outputs.job_html_url || steps.context.outputs.run_html_url }}" >> $GITHUB_ENV
+        echo "JOB_URL=${{ inputs.job-url || steps.context.outputs.job_html_url || steps.context.outputs.run_html_url }}" >> $GITHUB_ENV
+        echo "JOB_NAME=${{ inputs.job-name || github.job }}" >> $GITHUB_ENV
     - name: Notify Slack on Failure (PR)
       uses: slackapi/slack-github-action@45a88b9581bfab2566dc881e2cd66d334e621e2c # v3
       if: github.event_name == 'pull_request'
@@ -25,7 +34,7 @@ runs:
         token: ${{ inputs.slack-bot-token }}
         payload: |
           channel: ${{ inputs.slack-channel-id }}
-          text: "Job Failed: ${{ github.job }}"
+          text: "Job Failed: ${{ env.JOB_NAME }}"
           attachments:
             - color: "#A30200"
               blocks:
@@ -33,7 +42,7 @@ runs:
                   text:
                     type: mrkdwn
                     text: >-
-                      ❌ *Job Failed:* <${{ env.JOB_URL }}|${{ github.job }}>
+                      ❌ *Job Failed:* <${{ env.JOB_URL }}|${{ env.JOB_NAME }}>
                       
                       *Pull Request:* <${{ github.event.pull_request.html_url }}|${{ github.event.pull_request.title }}>
                 - type: actions
@@ -52,7 +61,7 @@ runs:
         token: ${{ inputs.slack-bot-token }}
         payload: |
           channel: ${{ inputs.slack-channel-id }}
-          text: "Job Failed: ${{ github.job }}"
+          text: "Job Failed: ${{ env.JOB_NAME }}"
           attachments:
             - color: "#A30200"
               blocks:
@@ -60,7 +69,7 @@ runs:
                   text:
                     type: mrkdwn
                     text: >-
-                      ❌ *Job Failed:* <${{ env.JOB_URL }}|${{ github.job }}>
+                      ❌ *Job Failed:* <${{ env.JOB_URL }}|${{ env.JOB_NAME }}>
                       
                       *Branch:* `${{ github.ref_name }}`
                 - type: actions

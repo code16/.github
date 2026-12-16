@@ -33,6 +33,14 @@ on:
         description: 'Slack channel id'
         type: string
         required: true
+      artifact-name-suffix:
+        description: 'Suffix of the browser tests artifact name, to keep it unique in a matrix (e.g. "shard-1")'
+        type: string
+        default: ''
+      notify-slack:
+        description: 'Whether to notify Slack on failure. Set it to false in a matrix (shards) and notify once from a job that needs it'
+        type: boolean
+        default: true
       shard:
         description: 'Shard parameter passed to Pest (e.g. "1/4")'
         type: string
@@ -198,7 +206,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         continue-on-error: true
         with:
-          name: browser-tests-screenshots-logs
+          name: browser-tests-screenshots-logs${{ inputs.artifact-name-suffix && format('-{0}', inputs.artifact-name-suffix) || '' }}
           path: |
             tests/Browser/Screenshots
             tests/Browser/Tracing
@@ -206,7 +214,7 @@ jobs:
             storage/logs
       - name: Notify Slack on failure
         uses: code16/.github/.github/actions/slack-notify-failure@main
-        if: failure() && (github.base_ref == 'production' || inputs.is-package)
+        if: failure() && inputs.notify-slack && (github.base_ref == 'production' || inputs.is-package)
         with:
           slack-bot-token: ${{ secrets.SLACK_BOT_TOKEN }}
           slack-channel-id: ${{ inputs.slack-channel-id }}
