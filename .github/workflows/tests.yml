@@ -49,6 +49,10 @@ on:
         description: 'Whether to run Pest tests in parallel (--parallel), one process per CPU'
         type: boolean
         default: false
+      database:
+        description: 'Database the tests run on: mysql (MySQL 8.4) or pgsql (PostgreSQL 18)'
+        type: string
+        default: mysql
     secrets:
       FLUX_USERNAME:
         description: 'Flux username'
@@ -69,13 +73,14 @@ jobs:
       APP_KEY: 'base64:sorUHw3uTOYdZXsJhRA13+2dYiSeG90TMkAHyFDKrVk='
       APP_ENV: testing
       DB_HOST: 127.0.0.1
-      DB_CONNECTION: mysql
+      DB_CONNECTION: ${{ inputs.database }}
       DB_DATABASE: our-awesome-tested-app
-      DB_USERNAME: root
+      DB_USERNAME: ${{ inputs.database == 'pgsql' && 'postgres' || 'root' }}
       DB_PASSWORD: password
+    # A service whose image is an empty string doesn't start
     services:
       mysql:
-        image: mysql:8.4
+        image: ${{ inputs.database == 'mysql' && 'mysql:8.4' || '' }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: false
           MYSQL_ROOT_PASSWORD: password
@@ -83,7 +88,20 @@ jobs:
         ports:
           - 3306
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
+      pgsql:
+        image: ${{ inputs.database == 'pgsql' && 'postgres:18' || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: our-awesome-tested-app
+        ports:
+          - 5432
+        options: --health-cmd="pg_isready -U postgres" --health-interval=10s --health-timeout=5s --health-retries=3
     steps:
+      - name: Check database input
+        if: ${{ inputs.database != 'mysql' && inputs.database != 'pgsql' }}
+        run: |
+          echo "::error::Unknown database input \"${{ inputs.database }}\": use mysql or pgsql"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
           ref: ${{ github.head_ref || github.ref }}
@@ -102,7 +120,7 @@ jobs:
         with:
           php-version: ${{ inputs.php-version }}
           github-token: ${{ secrets.COMPOSER_AUTH_TOKEN }}
-          extensions: mbstring, dom, fileinfo, mysql
+          extensions: mbstring, dom, fileinfo, ${{ inputs.database == 'pgsql' && 'pgsql, pdo_pgsql' || 'mysql' }}
       # After Setup PHP, so its apt installs don't run at the same time; the wait-all before Project setup waits for it
       - if: ${{ inputs.async-setup-command }}
         name: Async project setup
@@ -182,7 +200,7 @@ jobs:
             ./vendor/bin/phpunit --colors=never
           fi
         env:
-          DB_PORT: ${{ job.services.mysql.ports['3306'] }}
+          DB_PORT: ${{ inputs.database == 'pgsql' && job.services.pgsql.ports['5432'] || job.services.mysql.ports['3306'] }}
       - name: Commit shards.json
         if: ${{ inputs.update-shards }}
         run: |
